@@ -1,0 +1,259 @@
+openapi: "3.0.3"
+info:
+  title: Taskron API
+  description: >
+    Distributed job execution system. Submit shell commands via HTTP and have
+    them run on any available worker node in your pool.
+  version: "1.0.0"
+
+servers:
+  - url: http://localhost:8080
+    description: Local coordinator
+
+tags:
+  - name: jobs
+    description: Job submission and status
+  - name: nodes
+    description: Worker node registry
+  - name: admin
+    description: Admin-only token management
+  - name: system
+    description: Health and observability
+
+components:
+  securitySchemes:
+    AdminKey:
+      type: http
+      scheme: bearer
+      description: The coordinator's admin key (printed on startup or set via --admin-key)
+    JobToken:
+      type: http
+      scheme: bearer
+      description: A single-use token generated via POST /admin/tokens
+
+  schemas:
+    Job:
+      type: object
+      properties:
+        id:          { type: string, example: "job-a1b2c3d4e5f6" }
+        command:     { type: string, example: "python3" }
+        args:        { type: array, items: { type: string } }
+        env:         { type: object, additionalProperties: { type: string } }
+        timeout_secs: { type: integer, example: 60 }
+        max_retries: { type: integer, example: 0 }
+        retry_count: { type: integer, example: 0 }
+        status:
+          type: string
+          enum: [pending, running, completed, failed, retrying]
+        node_id:     { type: string }
+        output:      { type: string }
+        error:       { type: string }
+        created_at:  { type: string, format: date-time }
+        started_at:  { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+
+    Node:
+      type: object
+      properties:
+        id:             { type: string, example: "node-a1b2c3d4e5f6" }
+        hostname:       { type: string, example: "worker-machine" }
+        os:             { type: string, example: "linux" }
+        cpu_cores:      { type: integer, example: 8 }
+        memory_mb:      { type: integer, example: 16384 }
+        tags:           { type: array, items: { type: string } }
+        status:
+          type: string
+          enum: [idle, busy, offline, draining]
+        current_job_id: { type: string }
+        registered_at:  { type: string, format: date-time }
+        last_heartbeat: { type: string, format: date-time }
+
+    Token:
+      type: object
+      properties:
+        id:         { type: string, example: "tkn-a1b2c3d4e5f6" }
+        created_at: { type: string, format: date-time }
+        used_at:    { type: string, format: date-time }
+        job_id:     { type: string }
+
+    APIResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:    {}
+        error:   { type: string }
+
+    JobSubmitRequest:
+      type: object
+      required: [command]
+      properties:
+        command:      { type: string, example: "echo" }
+        args:         { type: array, items: { type: string }, example: ["hello"] }
+        env:          { type: object, additionalProperties: { type: string } }
+        timeout_secs: { type: integer, example: 60 }
+        max_retries:  { type: integer, example: 0 }
+        requirements:
+          type: object
+          properties:
+            min_cpu_cores: { type: integer }
+            min_memory_mb: { type: integer }
+            os:            { type: string, enum: [linux, darwin, windows] }
+            tags:          { type: array, items: { type: string } }
+
+    PagedJobs:
+      type: object
+      properties:
+        items:  { type: array, items: { $ref: "#/components/schemas/Job" } }
+        total:  { type: integer }
+        offset: { type: integer }
+        limit:  { type: integer }
+
+paths:
+  /jobs:
+    post:
+      summary: Submit a job
+      description: >
+        Requires a single-use token in the Authorization header.
+        The token is consumed immediately on success and cannot be reused.
+      tags: [jobs]
+      security:
+        - JobToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobSubmitRequest" }
+      responses:
+        "201":
+          description: Job accepted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIResponse"
+                  - properties:
+                      data: { $ref: "#/components/schemas/Job" }
+        "400": { description: Bad request (missing command) }
+        "401": { description: Missing, invalid, or already-used token }
+
+    get:
+      summary: List jobs
+      tags: [jobs]
+      parameters:
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 1000 }
+      responses:
+        "200":
+          description: Paginated job list (newest first)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIResponse"
+                  - properties:
+                      data: { $ref: "#/components/schemas/PagedJobs" }
+
+  /jobs/{id}:
+    get:
+      summary: Get job by ID
+      tags: [jobs]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Job details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIResponse"
+                  - properties:
+                      data: { $ref: "#/components/schemas/Job" }
+        "404": { description: Job not found }
+
+  /nodes:
+    get:
+      summary: List worker nodes
+      tags: [nodes]
+      responses:
+        "200":
+          description: All registered nodes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIResponse"
+                  - properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/Node" }
+
+  /health:
+    get:
+      summary: System health and stats
+      tags: [system]
+      responses:
+        "200":
+          description: Queue depth, node counts, job counts, token stats
+
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      tags: [system]
+      responses:
+        "200":
+          description: Prometheus text exposition format
+          content:
+            text/plain: {}
+
+  /openapi.yaml:
+    get:
+      summary: This OpenAPI specification
+      tags: [system]
+      responses:
+        "200":
+          description: OpenAPI YAML document
+
+  /admin/tokens:
+    post:
+      summary: Generate a single-use job token
+      tags: [admin]
+      security:
+        - AdminKey: []
+      responses:
+        "201":
+          description: New token created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIResponse"
+                  - properties:
+                      data: { $ref: "#/components/schemas/Token" }
+        "401": { description: Missing or invalid admin key }
+
+    get:
+      summary: List all tokens and their status
+      tags: [admin]
+      security:
+        - AdminKey: []
+      responses:
+        "200":
+          description: All tokens (unused and consumed)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIResponse"
+                  - properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/Token" }
+        "401": { description: Missing or invalid admin key }

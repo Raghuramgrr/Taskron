@@ -1,0 +1,55 @@
+[
+  {
+    "key": "admin:key",
+    "value": "admin-084a1226909d16e9c38df396e43d2a19",
+    "updated_at": "2026-04-03T16:26:42.004625561+08:00"
+  },
+  {
+    "key": "node:node-fcc2d138d359",
+    "value": {
+      "id": "node-fcc2d138d359",
+      "hostname": "DESKTOP-TH5PRFH",
+      "os": "linux",
+      "cpu_cores": 12,
+      "memory_mb": 0,
+      "tags": [
+        "taskron-worker"
+      ],
+      "status": "idle",
+      "registered_at": "2026-04-03T16:27:36.414779193+08:00",
+      "last_heartbeat": "2026-04-03T16:29:10.609899129+08:00"
+    },
+    "updated_at": "2026-04-03T16:29:10.114368194+08:00"
+  },
+  {
+    "key": "token:tkn-c16745afc698",
+    "value": {
+      "id": "tkn-c16745afc698",
+      "created_at": "2026-04-03T16:28:26.790154377+08:00",
+      "used_at": "2026-04-03T16:29:07.778351812+08:00",
+      "job_id": "job-a67e54800f43"
+    },
+    "updated_at": "2026-04-03T16:29:07.779081575+08:00"
+  },
+  {
+    "key": "job:job-a67e54800f43",
+    "value": {
+      "id": "job-a67e54800f43",
+      "command": "python3",
+      "args": [
+        "hello world"
+      ],
+      "timeout_secs": 60,
+      "max_retries": 0,
+      "retry_count": 0,
+      "status": "failed",
+      "node_id": "node-fcc2d138d359",
+      "output": "python3: can't open file '/home/raghu/github/Taskron/hello world': [Errno 2] No such file or directory\n",
+      "error": "exit status 2",
+      "created_at": "2026-04-03T16:29:07.778350894+08:00",
+      "started_at": "2026-04-03T16:29:09.584556429+08:00",
+      "finished_at": "2026-04-03T16:29:10.114169617+08:00"
+    },
+    "updated_at": "2026-04-03T16:29:10.11465688+08:00"
+  }
+]
