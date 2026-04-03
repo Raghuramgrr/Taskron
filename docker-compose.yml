@@ -1,0 +1,30 @@
+services:
+  coordinator:
+    build: .
+    command: ["-mode", "coordinator", "-port", "8080", "-admin-key", "${TASKRON_ADMIN_KEY:-changeme-set-TASKRON_ADMIN_KEY}"]
+    ports:
+      - "8080:8080"
+    volumes:
+      - taskron-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  worker-1:
+    build: .
+    command: ["-mode", "worker", "-coordinator", "http://coordinator:8080"]
+    depends_on:
+      coordinator:
+        condition: service_healthy
+
+  worker-2:
+    build: .
+    command: ["-mode", "worker", "-coordinator", "http://coordinator:8080"]
+    depends_on:
+      coordinator:
+        condition: service_healthy
+
+volumes:
+  taskron-data:

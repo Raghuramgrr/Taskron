@@ -1,0 +1,78 @@
+# Mise configuration for Taskron development environment
+# https://mise.jdx.dev/
+
+[env]
+# Development environment defaults
+TASKRON_ENV = "development"
+TASKRON_LOG_LEVEL = "debug"
+
+[tools]
+# Go version
+go = "1.24.2"
+
+# Task runner
+task = "latest"
+
+[tasks.build]
+description = "Build the Taskron binary"
+run = "go build -o ./bin/taskron ./cmd/taskron/main.go"
+
+[tasks.build_linux]
+description = "Build for Linux"
+dir = "."
+run = "GOOS=linux GOARCH=amd64 go build -o ./bin/taskron-linux ./cmd/taskron/main.go"
+
+[tasks.build_darwin]
+description = "Build for macOS"
+dir = "."
+run = "GOOS=darwin GOARCH=amd64 go build -o ./bin/taskron-darwin ./cmd/taskron/main.go"
+
+[tasks.dev]
+description = "Run in development mode (coordinator)"
+dir = "."
+run = "go run ./cmd/taskron/main.go -mode coordinator -port 8080 -data ./data"
+
+[tasks.dev_worker]
+description = "Run worker in development mode"
+dir = "."
+run = "go run ./cmd/taskron/main.go -mode worker -coordinator http://localhost:8080"
+
+[tasks.test]
+description = "Run tests"
+dir = "."
+run = "go test -v ./..."
+
+[tasks.test_coverage]
+description = "Run tests with coverage"
+dir = "."
+run = "go test -v -coverprofile=coverage.out ./... && go tool cover -html=coverage.out -o coverage.html"
+
+[tasks.lint]
+description = "Run linters"
+dir = "."
+run = "go fmt ./... && go vet ./..."
+
+[tasks.fmt]
+description = "Format code"
+dir = "."
+run = "go fmt ./..."
+
+[tasks.mod_tidy]
+description = "Tidy Go modules"
+dir = "."
+run = "go mod tidy"
+
+[tasks.mod_vendor]
+description = "Vendor Go dependencies"
+dir = "."
+run = "go mod vendor"
+
+[tasks.clean]
+description = "Clean build artifacts"
+dir = "."
+run = "rm -rf bin/ vendor/ data/"
+
+[tasks.install_tools]
+description = "Install development tools"
+dir = "."
+run = "go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest"
